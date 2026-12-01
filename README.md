@@ -14,3 +14,11 @@ Production: https://phillipchabasa.github.io/testit/
 From `v2/`, run `npm ci`, `npm test`, `npm run build`, `npm run test:browser`, and `npm run test:release`. Browser checks use installed Microsoft Edge; set `TESTIT_BROWSER` for another compatible Chromium executable. After validation, `npm run release:stage` copies the build to the repository root. Review and publish the source and artifacts together.
 
 The root stays on the same origin so existing browser data remains accessible. For updates, finish or suspend your session and use **Save & reload** when offered. Google synchronization remains in the original interface linked from Settings. Clinical content is not automatically verified or approved.
+
+## Question images and exam tools
+
+The question screen includes question navigation, bookmarks, elimination, a calculator, session notes, a lab-reference panel, reading settings, and a privacy cover. The privacy cover does not pause the timer and is not password security. Session notes are saved with the session on the current device and included in the app's data backup.
+
+An imported question may include `"image_url": "https://example.com/image.jpg"` and an optional `"image_alt": "Description of the image"`. PNG, JPEG, GIF and WebP base64 data URLs also work, subject to browser storage limits. Remote images need network access and may stop working if the source becomes unavailable. When an image is present, use the image toolbar to zoom, invert, or increase contrast.
+
+The lab panel links to published reference sources; it does not bundle an offline reference table. Reference intervals vary by laboratory and population.
