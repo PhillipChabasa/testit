@@ -22,6 +22,17 @@ describe("medical prompt contract", () => {
     expect(text).toContain('"concept_card"');
     expect(text).not.toContain('"e":');
   });
+  it("requires anti-giveaway checks in authoring and independent review", () => {
+    const author = buildPrompt({ ...defaultSpec, topic: "Clinical reasoning" });
+    const review = buildReviewPrompt("{}");
+    expect(author).toContain("MANDATORY ANTI-GIVEAWAY GATE");
+    expect(author).toContain("1.5 times the shortest");
+    expect(author).toContain("correct option is the unique longest");
+    expect(author).toContain("Never remove a clinically necessary qualifier");
+    expect(review).toContain("correct answer is the unique longest");
+    expect(review).toContain("rationales after changing an option or key");
+    expect(author).not.toContain("Avoid artificial word-length matching");
+  });
   it("rejects incomplete specifications and distinguishes jurisdictions", () => {
     expect(() => buildPrompt(defaultSpec)).toThrow("topic");
     expect(() =>
