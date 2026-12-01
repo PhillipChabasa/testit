@@ -86,6 +86,7 @@ export function validateStore(value: unknown): asserts value is Store {
       "Unsupported question-bank store. Export your data before continuing.",
     );
   for (const [id, a] of Object.entries(s.attempts)) {
+    if (a?.notes !== undefined && typeof a.notes !== "string") throw Error("Invalid session notes. Original data has been retained.");
     if (
       !a ||
       a.id !== id ||

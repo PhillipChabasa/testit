@@ -4463,3 +4463,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .hero-card::after { display:none; }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important; } }
+
+/* Exam workspace tools */
+.exam-tools { display:flex; align-items:center; gap:8px; padding:8px 18px; flex-wrap:wrap; background:var(--surface); border-bottom:1px solid var(--line); }
+.exam-tools button, .exam-image-actions button, .calc-buttons button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:38px; padding:7px 12px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font-weight:700; }
+.exam-tools button:hover,.exam-image-actions button:hover,.calc-buttons button:hover { border-color:var(--primary); background:var(--soft); }
+.exam-image { margin:20px 0; border:2px solid var(--line); border-radius:16px; overflow:hidden; background:var(--surface); }
+.exam-image-actions { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:10px; }
+.exam-image-actions span:first-child { display:flex; align-items:center; gap:7px; margin-right:auto; font-weight:700; }
+.exam-image-actions button[aria-pressed="true"] { background:var(--lavender); border-color:var(--primary); }
+.exam-image-scroll { overflow:auto; max-height:550px; background:#f1f5f9; text-align:center; }
+.exam-image-scroll img { display:block; max-width:none; height:auto; margin:auto; }
+.exam-tool-content { display:grid; gap:14px; margin-top:18px; }
+.exam-tool-content p { color:var(--ink); }
+.exam-tool-content textarea { width:100%; min-height:180px; resize:vertical; }
+.exam-reference { display:block; border:2px solid var(--line); border-radius:12px; padding:12px; font-weight:700; color:var(--primary); overflow-wrap:anywhere; }
+.calc-buttons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+.calc-buttons button { font-size:16px; min-height:42px; }
+.calc-result { min-height:1.5em; font-size:20px; font-weight:700; overflow-wrap:anywhere; }
+.study-shell.screen-locked > * { filter:blur(16px); pointer-events:none; user-select:none; }
+@media(max-width:640px) { .exam-tools { gap:5px; padding:6px 10px; } .exam-tools button { min-height:40px; font-size:11px; padding:6px 8px; } .exam-image-actions { font-size:11px; } }

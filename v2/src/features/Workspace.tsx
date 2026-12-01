@@ -17,10 +17,12 @@ import {
   Scissors,
   X,
   XCircle,
+  Calculator, FlaskConical, NotebookPen, Settings2, LockKeyhole, Image as ImageIcon,
 } from "lucide-react";
 import { Badge, Button, Modal } from "../components/ui";
 import { ClinicalText } from "../components/ClinicalText";
 import { list, score, time } from "../domain/engine";
+import { calculate } from "../domain/calculator";
 import type { Attempt } from "../domain/types";
 export function Workspace({
   attempt,
@@ -51,12 +53,24 @@ export function Workspace({
     [shortcuts, setShortcuts] = useState(false),
     [tab, setTab] = useState<"question" | "explanation">("question"),
     [reviewFilter, setReviewFilter] = useState("all"),
-    [announcement, setAnnouncement] = useState("");
+    [announcement, setAnnouncement] = useState(""),
+    [tool, setTool] = useState<"labs" | "notes" | "calculator" | "settings" | null>(null),
+    [locked, setLocked] = useState(false),
+    [expression, setExpression] = useState(""),
+    [calculation, setCalculation] = useState(""),
+    [textScale, setTextScale] = useState(100),
+    [imageScale, setImageScale] = useState(100),
+    [imageInverted, setImageInverted] = useState(false),
+    [imageContrast, setImageContrast] = useState(false);
+  const candidateImage = q.image_url ?? q.imageUrl ?? q.image;
+  const rawImage = typeof candidateImage === "string" ? candidateImage : candidateImage && typeof candidateImage === "object" && "url" in candidateImage && typeof candidateImage.url === "string" ? candidateImage.url : "";
+  const imageSrc = /^(https?:\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(rawImage) ? rawImage : "";
   const stem = useRef<HTMLDivElement>(null),
     questionPane = useRef<HTMLDivElement>(null),
     explanationPane = useRef<HTMLElement>(null);
   useEffect(() => {
     setTab("question");
+    setImageScale(100); setImageInverted(false); setImageContrast(false);
     questionPane.current?.scrollTo(0, 0);
     explanationPane.current?.scrollTo(0, 0);
   }, [key]);
@@ -154,7 +168,7 @@ export function Workspace({
     const handler = (e: KeyboardEvent) => {
       if (
         finish ||
-        shortcuts ||
+        shortcuts || tool || locked ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
@@ -208,7 +222,7 @@ export function Workspace({
       (reviewFilter === "omitted" && a.answers[i.key] === undefined),
   );
   return (
-    <div className="study-shell">
+    <div className={`study-shell ${locked ? "screen-locked" : ""}`}>
       <a className="skip-link" href="#clinical-question">
         Skip to question
       </a>
@@ -271,6 +285,13 @@ export function Workspace({
           )}
         </div>
       </header>
+      <div className="exam-tools" aria-label="Exam tools">
+        <button onClick={() => setTool("labs")}><FlaskConical size={17} /> Lab values</button>
+        <button onClick={() => setTool("notes")}><NotebookPen size={17} /> Notes</button>
+        <button onClick={() => setTool("calculator")}><Calculator size={17} /> Calculator</button>
+        <button onClick={() => setTool("settings")}><Settings2 size={17} /> Settings</button>
+        <button onClick={() => setLocked(true)}><LockKeyhole size={17} /> Lock screen</button>
+      </div>
       {saveError && (
         <div className="save-warning" role="alert">
           {saveError} Your current session remains in memory. Use “Export
@@ -441,8 +462,17 @@ export function Workspace({
               ref={stem}
               tabIndex={0}
             >
-              <ClinicalText text={q.question} ranges={ranges} />
+              <span style={{ fontSize: `${textScale}%` }}><ClinicalText text={q.question} ranges={ranges} /></span>
             </div>
+            {imageSrc && <section className="exam-image" aria-label="Question image">
+              <div className="exam-image-actions"><span><ImageIcon size={16}/> Question image</span>
+                <button aria-pressed={imageInverted} onClick={() => setImageInverted(!imageInverted)}>Invert</button>
+                <button aria-pressed={imageContrast} onClick={() => setImageContrast(!imageContrast)}>Contrast</button>
+                <button disabled={imageScale <= 75} onClick={() => setImageScale(Math.max(75, imageScale - 25))}>−</button>
+                <span>{imageScale}%</span><button disabled={imageScale >= 250} onClick={() => setImageScale(Math.min(250, imageScale + 25))}>+</button>
+                <button onClick={() => { setImageScale(100); setImageInverted(false); setImageContrast(false); }}>Reset</button>
+              </div><div className="exam-image-scroll"><img src={imageSrc} alt={typeof q.image_alt === "string" ? q.image_alt : "Image for this question"} style={{width:`${imageScale}%`, filter:`${imageInverted ? "invert(1) " : ""}${imageContrast ? "contrast(1.6)" : ""}`}} /></div>
+            </section>}
             <div className="options-heading">
               <span>Select the single best answer.</span>
               {!revealed && (
@@ -662,6 +692,24 @@ export function Workspace({
           )}
         </div>
       </footer>
+      <Modal open={tool === "labs"} onOpenChange={(open) => !open && setTool(null)} title="Lab values" description="Reference ranges vary by laboratory, patient and method. Use the range supplied with the question or local laboratory.">
+        <div className="exam-tool-content"><p>Quick reference for study. Select a source to open the full table; internet access is required.</p>
+          <a className="exam-reference" href="https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges" target="_blank" rel="noreferrer">Open Merck Manual laboratory reference ranges ↗</a>
+          <a className="exam-reference" href="https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/" target="_blank" rel="noreferrer">Understanding reference ranges ↗</a>
+          <p>Use Notes to keep a reference range supplied by your course or local laboratory.</p></div>
+      </Modal>
+      <Modal open={tool === "notes"} onOpenChange={(open) => !open && setTool(null)} title="Session notes" description="Saved with this session on this device.">
+        <label className="field exam-tool-content"><span>Your scratchpad</span><textarea rows={10} value={a.notes || ""} onChange={(e) => { const value = e.target.value; onChange((t) => { t.notes = value; }); }} placeholder="Write notes for this session…" /></label>
+      </Modal>
+      <Modal open={tool === "calculator"} onOpenChange={(open) => !open && setTool(null)} title="Calculator" description="Basic arithmetic. Supports brackets and +, −, × and ÷.">
+        <div className="exam-tool-content"><label className="field"><span>Calculation</span><input value={expression} onChange={(e) => setExpression(e.target.value)} placeholder="e.g. (140 − 100) / 2" onKeyDown={(e) => { if(e.key === "Enter") { try { setCalculation(String(calculate(expression))); } catch (err) { setCalculation((err as Error).message); } } }} /></label>
+          <div className="calc-buttons">{["7","8","9","/","4","5","6","*","1","2","3","-","0",".","(",")","+"].map((v) => <button key={v} onClick={() => setExpression((old) => old + v)}>{v === "*" ? "×" : v === "/" ? "÷" : v}</button>)}</div>
+          <div className="button-row"><Button onClick={() => { setExpression(""); setCalculation(""); }}>Clear</Button><Button variant="primary" onClick={() => { try { setCalculation(String(calculate(expression))); } catch (err) { setCalculation((err as Error).message); } }}>Calculate</Button></div><output aria-live="polite" className="calc-result">{calculation}</output></div>
+      </Modal>
+      <Modal open={tool === "settings"} onOpenChange={(open) => !open && setTool(null)} title="Reading settings" description="Adjust the question text for this session.">
+        <div className="exam-tool-content"><label className="field"><span>Question text size: {textScale}%</span><input type="range" min="80" max="150" step="10" value={textScale} onChange={(e) => setTextScale(Number(e.target.value))} /></label><Button onClick={() => setTextScale(100)}>Reset text size</Button></div>
+      </Modal>
+      <Modal open={locked} onOpenChange={setLocked} title="Screen locked" description="Your timer continues while the screen is locked. This is a privacy screen, not password protection."><div className="exam-tool-content"><Button variant="primary" onClick={() => setLocked(false)}>Unlock</Button></div></Modal>
       <div className="sr-only" role="status">
         {announcement}
       </div>

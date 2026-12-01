@@ -61,6 +61,7 @@ export interface Attempt {
   highlights: Record<string, [number, number][]>;
   eliminated?: Record<string, string[]>;
   questionMs: Record<string, number>;
+  notes?: string;
   createdAt: number;
   savedAt: number;
   completedAt?: number;
