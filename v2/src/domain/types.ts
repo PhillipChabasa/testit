@@ -40,6 +40,8 @@ export interface Item {
   question: Question;
   order: string[];
 }
+export type HighlightColor = "yellow" | "pink" | "green" | "blue" | "purple";
+export interface Annotation { id: string; start: number; end: number; color: HighlightColor; note: string }
 export interface Attempt {
   version: 1;
   id: string;
@@ -59,6 +61,7 @@ export interface Attempt {
   submitted: string[];
   responseAt: Record<string, number>;
   highlights: Record<string, [number, number][]>;
+  annotations?: Record<string, Annotation[]>;
   eliminated?: Record<string, string[]>;
   questionMs: Record<string, number>;
   notes?: string;

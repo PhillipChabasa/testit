@@ -51,6 +51,14 @@ describe("study model compatibility", () => {
     expect(identity("one", 1)).not.toBe(identity("two", 1));
     expect(clone(a).items).toEqual(a.items);
   });
+  it("preserves annotated highlights and legacy highlights in session backups", () => {
+    const a = make(), item = a.items[0];
+    a.annotations = { [item.key]: [{ id:"h1", start:0, end:4, color:"pink", note:"Important" }] };
+    validateStore({ version:1, attempts:{ [a.id]:a } });
+    expect(clone(a).annotations?.[item.key][0].note).toBe("Important");
+    a.annotations[item.key].push({id:"h2",start:2,end:5,color:"blue",note:""});
+    expect(() => validateStore({version:1,attempts:{[a.id]:a}})).toThrow("Overlapping");
+  });
   it("uses finalized responses for pools and preserves legacy answers", () => {
     expect(
       eligible(banks, {}, { ...config, pool: "incorrect" }).map(

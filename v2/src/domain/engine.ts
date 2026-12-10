@@ -154,6 +154,12 @@ export function validateStore(value: unknown): asserts value is Store {
         )
       )
         throw Error("Invalid highlights.");
+      if (a.annotations?.[i.key]) {
+        const entries = a.annotations[i.key];
+        if (!Array.isArray(entries) || !entries.every((x) => x && typeof x.id === "string" && Number.isInteger(x.start) && Number.isInteger(x.end) && x.start >= 0 && x.end > x.start && x.end <= i.question.question.length && ["yellow", "pink", "green", "blue", "purple"].includes(x.color) && typeof x.note === "string")) throw Error("Invalid highlight annotations.");
+        const ordered = [...entries].sort((x,y) => x.start-y.start);
+        if (new Set(entries.map(x=>x.id)).size !== entries.length || ordered.some((x,j) => j > 0 && x.start < ordered[j-1].end)) throw Error("Overlapping highlight annotations.");
+      }
       if (
         a.eliminated?.[i.key] &&
         (!Array.isArray(a.eliminated[i.key]) ||

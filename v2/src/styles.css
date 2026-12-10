@@ -4483,3 +4483,24 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .calc-result { min-height:1.5em; font-size:20px; font-weight:700; overflow-wrap:anywhere; }
 .study-shell.screen-locked > * { filter:blur(16px); pointer-events:none; user-select:none; }
 @media(max-width:640px) { .exam-tools { gap:5px; padding:6px 10px; } .exam-tools button { min-height:40px; font-size:11px; padding:6px 8px; } .exam-image-actions { font-size:11px; } }
+.highlight-palette { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:16px 0; color:var(--muted); font-size:11px; }
+.highlight-palette button { width:25px; height:25px; border:2px solid transparent; border-radius:50%; cursor:pointer; }
+.highlight-palette button[aria-pressed="true"] { border-color:#1e293b; box-shadow:0 0 0 2px var(--surface), 0 0 0 4px #8b5cf6; }
+.palette-yellow,.clinical-stem mark.highlight-yellow { background:#ffe585; }
+.palette-pink,.clinical-stem mark.highlight-pink { background:#f9b7d7; }
+.palette-green,.clinical-stem mark.highlight-green { background:#a9edc9; }
+.palette-blue,.clinical-stem mark.highlight-blue { background:#a9d8ff; }
+.palette-purple,.clinical-stem mark.highlight-purple { background:#ddc3ff; }
+.clinical-stem mark { color:#1e293b !important; border-radius:3px; cursor:pointer; }
+.clinical-stem mark.has-note::after { content:'✎'; display:inline-block; font-size:.7em; margin-left:3px; color:#4b278b; vertical-align:super; }
+span.stem-paragraph { display:block; }
+.lab-scroll { max-height:46vh; overflow:auto; border:1px solid var(--line); border-radius:12px; }
+.lab-row { display:flex; justify-content:space-between; gap:16px; padding:11px 13px; border-bottom:1px solid var(--line); }
+.lab-row:last-child { border-bottom:0; }
+.lab-row small { display:block; color:var(--muted); margin-top:3px; }
+.lab-row > span { text-align:right; font-weight:700; max-width:48%; }
+@media(max-width:640px) { .lab-row { flex-direction:column; gap:4px; } .lab-row > span { max-width:100%; text-align:left; } }
+.cloud-backups { display:grid; gap:10px; margin:18px 0; }
+.cloud-backup-row { display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line); border-radius:12px; padding:10px; }
+.cloud-backup-row small { display:block; color:var(--muted); margin-top:4px; }
+.cloud-backup-row span { overflow-wrap:anywhere; }

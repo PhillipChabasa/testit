@@ -23,7 +23,8 @@ import { Badge, Button, Modal } from "../components/ui";
 import { ClinicalText } from "../components/ClinicalText";
 import { list, score, time } from "../domain/engine";
 import { calculate } from "../domain/calculator";
-import type { Attempt } from "../domain/types";
+import type { Attempt, Annotation, HighlightColor } from "../domain/types";
+import { labs } from "../domain/labs";
 export function Workspace({
   attempt,
   onChange,
@@ -47,7 +48,8 @@ export function Workspace({
     revealed = done || (a.mode === "tutor" && a.submitted.includes(key)),
     answer = a.answers[key],
     flag = a.flags.includes(key),
-    ranges = a.highlights[key] || [];
+    ranges = a.highlights[key] || [],
+    annotations: Annotation[] = a.annotations?.[key] ?? ranges.map(([start,end], i) => ({ id:`legacy-${i}`, start, end, color:"yellow", note:"" }));
   const [nav, setNav] = useState(false),
     [finish, setFinish] = useState(false),
     [shortcuts, setShortcuts] = useState(false),
@@ -61,7 +63,10 @@ export function Workspace({
     [textScale, setTextScale] = useState(100),
     [imageScale, setImageScale] = useState(100),
     [imageInverted, setImageInverted] = useState(false),
-    [imageContrast, setImageContrast] = useState(false);
+    [imageContrast, setImageContrast] = useState(false),
+    [highlightColor, setHighlightColor] = useState<HighlightColor>("yellow"),
+    [editing, setEditing] = useState<Annotation | null>(null),
+    [labSearch, setLabSearch] = useState("");
   const candidateImage = q.image_url ?? q.imageUrl ?? q.image;
   const rawImage = typeof candidateImage === "string" ? candidateImage : candidateImage && typeof candidateImage === "object" && "url" in candidateImage && typeof candidateImage.url === "string" ? candidateImage.url : "";
   const imageSrc = /^(https?:\/\/|data:image\/(?:png|jpeg|gif|webp);base64,)/i.test(rawImage) ? rawImage : "";
@@ -112,6 +117,11 @@ export function Workspace({
         : [...t.flags, key];
     });
   }
+  function saveAnnotation(entry: Annotation | null) {
+    if (!editing) return;
+    onChange((t) => { t.annotations ||= {}; t.annotations[key] = annotations.filter((x) => x.id !== editing.id).concat(entry ? [entry] : []).sort((x,y)=>x.start-y.start); delete t.highlights[key]; });
+    setEditing(null);
+  }
   function submit() {
     if (
       answer === undefined ||
@@ -142,25 +152,19 @@ export function Workspace({
       );
       return;
     }
-    const range = selection.getRangeAt(0),
-      before = range.cloneRange();
-    before.selectNodeContents(el);
-    before.setEnd(range.startContainer, range.startOffset);
-    const start = before.toString().length,
-      end = start + range.toString().length;
-    onChange((t) => {
-      const all = [
-        ...(t.highlights[key] || []),
-        [start, end] as [number, number],
-      ].sort((x, y) => x[0] - y[0]);
-      const merged: [number, number][] = [];
-      for (const r of all) {
-        const last = merged.at(-1);
-        if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
-        else merged.push([...r]);
-      }
-      t.highlights[key] = merged;
-    });
+    const range = selection.getRangeAt(0);
+    function textOffset(node: Node, offset: number): number | null {
+      const element = node.nodeType === Node.ELEMENT_NODE ? node as Element : node.parentElement;
+      const block = element?.closest<HTMLElement>("[data-text-start]");
+      if (!block || !el!.contains(block)) return null;
+      const prefix = document.createRange(); prefix.selectNodeContents(block); prefix.setEnd(node, offset);
+      return Number(block.dataset.textStart) + prefix.toString().length;
+    }
+    const start = textOffset(range.startContainer, range.startOffset), end = textOffset(range.endContainer, range.endOffset);
+    if (start === null || end === null || start >= end) { setAnnouncement("Select text within the question."); return; }
+    if (annotations.some((a) => start < a.end && end > a.start)) { setAnnouncement("This selection overlaps a highlight. Select it to edit instead."); return; }
+    const entry: Annotation = { id: crypto.randomUUID(), start, end, color: highlightColor, note: "" };
+    onChange((t) => { t.annotations ||= {}; t.annotations[key] = [...annotations, entry].sort((x,y)=>x.start-y.start); delete t.highlights[key]; });
     selection.removeAllRanges();
     setAnnouncement("Highlight saved.");
   }
@@ -168,7 +172,7 @@ export function Workspace({
     const handler = (e: KeyboardEvent) => {
       if (
         finish ||
-        shortcuts || tool || locked ||
+        shortcuts || tool || locked || editing ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
@@ -445,9 +449,10 @@ export function Workspace({
                   onClick={() =>
                     onChange((t) => {
                       delete t.highlights[key];
+                      if (t.annotations) delete t.annotations[key];
                     })
                   }
-                  disabled={!ranges.length}
+                  disabled={!annotations.length}
                   aria-label="Clear question highlights"
                   title="Clear highlights"
                 >
@@ -455,6 +460,7 @@ export function Workspace({
                 </button>
               </div>
             </div>
+            <div className="highlight-palette" aria-label="Highlight colour">{(["yellow","pink","green","blue","purple"] as HighlightColor[]).map(color => <button key={color} className={`palette-${color}`} aria-label={`${color} highlight`} aria-pressed={highlightColor === color} title={`${color} highlight`} onMouseDown={(e)=>e.preventDefault()} onClick={()=>setHighlightColor(color)} />)}<span>Choose a colour, select text, then press Highlight. Select a highlight to add a note.</span></div>
             <div className="question-kicker">CLINICAL QUESTION</div>
             <div
               className="clinical-stem"
@@ -462,7 +468,7 @@ export function Workspace({
               ref={stem}
               tabIndex={0}
             >
-              <span style={{ fontSize: `${textScale}%` }}><ClinicalText text={q.question} ranges={ranges} /></span>
+              <span style={{ fontSize: `${textScale}%` }}><ClinicalText text={q.question} annotations={annotations} onOpen={setEditing} /></span>
             </div>
             {imageSrc && <section className="exam-image" aria-label="Question image">
               <div className="exam-image-actions"><span><ImageIcon size={16}/> Question image</span>
@@ -693,10 +699,13 @@ export function Workspace({
         </div>
       </footer>
       <Modal open={tool === "labs"} onOpenChange={(open) => !open && setTool(null)} title="Lab values" description="Reference ranges vary by laboratory, patient and method. Use the range supplied with the question or local laboratory.">
-        <div className="exam-tool-content"><p>Quick reference for study. Select a source to open the full table; internet access is required.</p>
-          <a className="exam-reference" href="https://www.merckmanuals.com/professional/resources/normal-laboratory-values/laboratory-reference-ranges" target="_blank" rel="noreferrer">Open Merck Manual laboratory reference ranges ↗</a>
-          <a className="exam-reference" href="https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/" target="_blank" rel="noreferrer">Understanding reference ranges ↗</a>
-          <p>Use Notes to keep a reference range supplied by your course or local laboratory.</p></div>
+        <div className="exam-tool-content lab-reference"><p>Offline study reference based on selected USMLE values. Intervals vary with laboratory, age, sex, pregnancy, and assay; use the range supplied with a real result.</p>
+          <label className="field"><span>Search tests</span><input value={labSearch} onChange={(e)=>setLabSearch(e.target.value)} placeholder="Search sodium, Hb, creatinine…" /></label>
+          <div className="lab-scroll">{labs.filter((x) => `${x.group} ${x.test} ${x.value} ${x.context || ""}`.toLowerCase().includes(labSearch.toLowerCase())).map(x => <div className="lab-row" key={x.test}><div><strong>{x.test}</strong><small>{x.group}{x.context ? ` · ${x.context}` : ""}</small></div><span>{x.value}</span></div>)}{!labs.some(x => `${x.group} ${x.test} ${x.value} ${x.context || ""}`.toLowerCase().includes(labSearch.toLowerCase())) && <p>No matching tests.</p>}</div>
+          <a className="exam-reference" href="https://www.usmle.org/sites/default/files/2021-10/Step_1_Sample_Items.pdf#page=8" target="_blank" rel="noreferrer">Source: USMLE sample reference values ↗</a></div>
+      </Modal>
+      <Modal open={!!editing} onOpenChange={(open)=>{if(!open) setEditing(null);}} title="Highlight note" description="Notes are attached to the selected passage and saved with this session.">
+        {editing && <div className="exam-tool-content"><p><strong>Selected:</strong> {q.question.slice(editing.start,editing.end)}</p><label className="field"><span>Note</span><textarea rows={5} value={editing.note} onChange={e=>setEditing({...editing,note:e.target.value})} placeholder="Why is this important?" /></label><label className="field"><span>Colour</span><select value={editing.color} onChange={e=>setEditing({...editing,color:e.target.value as HighlightColor})}>{["yellow","pink","green","blue","purple"].map(c=><option key={c} value={c}>{c}</option>)}</select></label><div className="button-row"><Button onClick={()=>saveAnnotation(null)}>Remove highlight</Button><Button variant="primary" onClick={()=>saveAnnotation(editing)}>Save note</Button></div></div>}
       </Modal>
       <Modal open={tool === "notes"} onOpenChange={(open) => !open && setTool(null)} title="Session notes" description="Saved with this session on this device.">
         <label className="field exam-tool-content"><span>Your scratchpad</span><textarea rows={10} value={a.notes || ""} onChange={(e) => { const value = e.target.value; onChange((t) => { t.notes = value; }); }} placeholder="Write notes for this session…" /></label>

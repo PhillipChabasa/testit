@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -17,6 +17,8 @@ import {
   restoreBackup,
 } from "../repositories/storage";
 import type { Backup } from "../domain/types";
+import { loadGoogle, connectGoogle, disconnectGoogle, listCloudBackups, createCloudBackup, readCloudBackup } from "../repositories/googleDrive";
+import type { CloudFile } from "../repositories/googleDrive";
 export function Settings({
   onRefresh,
   onError,
@@ -26,7 +28,29 @@ export function Settings({
 }) {
   const input = useRef<HTMLInputElement>(null),
     [pending, setPending] = useState<Backup | null>(null),
-    [restored, setRestored] = useState(false);
+    [restored, setRestored] = useState(false),
+    [googleReady, setGoogleReady] = useState(false),
+    [connected, setConnected] = useState(false),
+    [cloudBusy, setCloudBusy] = useState(false),
+    [cloudMessage, setCloudMessage] = useState(""),
+    [cloudFiles, setCloudFiles] = useState<CloudFile[]>([]);
+  useEffect(() => { let live=true; loadGoogle().then(()=>{if(live) setGoogleReady(true);}).catch(()=>{if(live) setCloudMessage("Google sign-in could not load. Check your internet connection and refresh.");}); return ()=>{live=false}; }, []);
+  async function refreshCloud() { setCloudFiles(await listCloudBackups()); }
+  async function connect() {
+    setCloudBusy(true); setCloudMessage("");
+    try { await connectGoogle(); setConnected(true); await refreshCloud(); setCloudMessage("Connected to Google Drive."); }
+    catch(e) { setCloudMessage((e as Error).message); } finally { setCloudBusy(false); }
+  }
+  async function saveCloud() {
+    setCloudBusy(true); setCloudMessage("");
+    try { await createCloudBackup(); await refreshCloud(); setCloudMessage("Backup saved to Google Drive."); }
+    catch(e) { setCloudMessage((e as Error).message); } finally { setCloudBusy(false); }
+  }
+  async function prepareCloudRestore(file:CloudFile) {
+    setCloudBusy(true); setCloudMessage("");
+    try { setPending(await readCloudBackup(file.id)); }
+    catch(e) { setCloudMessage((e as Error).message); } finally { setCloudBusy(false); }
+  }
   function exportBackup() {
     try {
       download(
@@ -105,29 +129,14 @@ export function Settings({
           <span className="action-icon mint">
             <Cloud size={25} />
           </span>
-          <h2>Google Drive, preserved.</h2>
-          <p>
-            Your original Google sign-in and Drive sync are available in the
-            preserved application. They share browser storage with TESTIT 2.0 on
-            the same origin.
-          </p>
-          <a
-            className="button secondary"
-            href="./legacy/index.html?view=settings"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Open Google & sync settings
-            <ArrowUpRight size={16} />
-          </a>
-          <div className="settings-footnote">
-            Suspend active tests before syncing. Return here after sync to
-            refresh your library.
-          </div>
-          <Button variant="ghost" onClick={onRefresh}>
-            Refresh local data
-            <Check size={15} />
-          </Button>
+          <h2>Google Drive backup</h2>
+          <p>Connect Google to save and restore your question banks, sessions, highlights and notes across your devices.</p>
+          <p>Each backup is a separate snapshot. Backups and restores are manual; changes do not sync automatically.</p>
+          {!connected ? <Button variant="primary" disabled={!googleReady || cloudBusy} onClick={connect}><Cloud size={16} /> Connect Google Drive</Button> : <div className="settings-actions"><Button variant="primary" disabled={cloudBusy} onClick={saveCloud}><Upload size={16}/> Save backup to Drive</Button><Button disabled={cloudBusy} onClick={()=>{disconnectGoogle();setConnected(false);setCloudFiles([]);setCloudMessage("Disconnected from Google Drive.");}}>Disconnect</Button><Button disabled={cloudBusy} onClick={async()=>{setCloudBusy(true);try{await refreshCloud();}catch(e){setCloudMessage((e as Error).message);}finally{setCloudBusy(false);}}}>Refresh backups</Button></div>}
+          {cloudMessage && <p role="status">{cloudMessage}</p>}
+          {connected && <div className="cloud-backups"><h3>Available backups</h3>{cloudFiles.length === 0 ? <p>No backups found yet.</p> : cloudFiles.map(file => <div key={file.id} className="cloud-backup-row"><span>{file.name === "testit_backup.json" ? "Original TESTIT backup" : "TESTIT backup"}<small>{new Date(file.modifiedTime).toLocaleString()}</small></span><Button disabled={cloudBusy} onClick={()=>prepareCloudRestore(file)}>Restore</Button></div>)}</div>}
+          <div className="settings-footnote">Google grants access to TESTIT’s private app data folder. This feature requires internet and an authorised website address. Finish or suspend a test before restoring.</div>
+          <a className="text-link" href="./legacy/index.html?view=settings" target="_blank" rel="noreferrer">Open original sync settings <ArrowUpRight size={15}/></a>
         </section>
         <section className="surface settings-card">
           <span className="action-icon peach">
