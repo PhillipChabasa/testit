@@ -24,3 +24,9 @@ An imported question may include `"image_url": "https://example.com/image.jpg"` 
 The lab panel includes a searchable offline selection of USMLE sample reference ranges with source link and SI units. It is not an exhaustive catalogue, and reference intervals vary by laboratory and population. Use the reporting laboratory’s ranges for patients.
 
 To annotate: pick a colour, select question text, click the highlighter icon, then select the highlighted text to add or edit a note. A pencil indicates a note. Highlights are saved per session; older highlights remain available.
+
+## Google Drive backup in TESTIT 2.0
+
+In Settings & data, choose Connect Google Drive, then save a backup or select one to restore. Each save creates a separate snapshot in the Google Drive app-data folder; the original TESTIT backup is also listed when accessible through the same Google Cloud project and account. This is manual backup and restore, not automatic two-way sync. Restore replaces matching records after confirmation, so export a local backup before restoring. Finish or suspend sessions first.
+
+Google Identity Services and Drive require internet, the Drive API, an OAuth consent configuration and an authorised JavaScript origin on the Google Cloud client. The existing application client ID is retained; sign-in cannot work on a different origin unless that origin is authorised by the client owner. A token is held only in memory and a new connection may be needed after expiry or navigation. Live sign-in and Drive access must be tested on the authorised production origin with an actual Google account.
