@@ -21,4 +21,6 @@ The question screen includes question navigation, bookmarks, elimination, a calc
 
 An imported question may include `"image_url": "https://example.com/image.jpg"` and an optional `"image_alt": "Description of the image"`. PNG, JPEG, GIF and WebP base64 data URLs also work, subject to browser storage limits. Remote images need network access and may stop working if the source becomes unavailable. When an image is present, use the image toolbar to zoom, invert, or increase contrast.
 
-The lab panel links to published reference sources; it does not bundle an offline reference table. Reference intervals vary by laboratory and population.
+The lab panel includes a searchable offline selection of USMLE sample reference ranges with source link and SI units. It is not an exhaustive catalogue, and reference intervals vary by laboratory and population. Use the reporting laboratory’s ranges for patients.
+
+To annotate: pick a colour, select question text, click the highlighter icon, then select the highlighted text to add or edit a note. A pencil indicates a note. Highlights are saved per session; older highlights remain available.
